@@ -25,3 +25,10 @@ constraints, the user needs an intelligent system that can:
 - Multiple objectives conflict (cost vs delay vs emissions)
 - Risk factors are qualitative and dynamic
 - Traditional ML models lack explainability for decision support
+
+
+## Run
+    pip install -r requirements.txt
+    streamlit run app.py
+    python -m pytest
+
