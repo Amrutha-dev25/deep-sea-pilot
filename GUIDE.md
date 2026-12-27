@@ -9,23 +9,22 @@ Needs Python 3.10+. In this folder:
     streamlit run app.py
 
 ## Pipeline
-1. **Read advisories** (`pilot/risk.py`): TF-IDF + logistic regression labels each line calm, elevated or severe. Place names are matched by keyword, and that place's disruption probability is multiplied by 0.6, 1.6 or 3.0.
-2. **Find routes** (`pilot/routing.py`): the maritime network is a graph. We take the 4 shortest simple paths, plus the shortest path avoiding each chokepoint, then try 4 speeds for each.
-3. **Price each option**: daily fuel rises with the cube of speed. Cost = fuel + time charter + carbon + tolls + war-risk premium.
-4. **Simulate delay**: 4,000 Monte Carlo voyages give the 90th percentile duration and the chance of any disruption.
-5. **Filter**: apply the deadline, then keep the Pareto front (options nothing else beats).
-6. **Rank**: each objective is scaled 0 to 1 and weighted by your priorities. Lowest total wins.
-7. **Explain**: trade-offs against the runner-up, robustness over 3,000 random weightings, and which priority change would flip the pick.
+1. **Advisories**: TF-IDF + logistic regression trained from `data/advisories.csv`. A negation rule and a low-confidence flag ask for human review. Places match whole words. Each place takes its worst advisory once.
+2. **Routes**: 4 shortest paths plus one avoiding each chokepoint, at 4 speeds. Closed waypoints are removed.
+3. **Joint simulation**: 4,000 voyages per option. Sailing burns fuel by the cube of speed; waiting burns 3 t/day. Cost, days and CO2 come from the same voyages, giving expected cost, CVaR 95% and P10/P50/P90 days.
+4. **Decide**: deadline filter (on P90), Pareto front, weighted min-max ranking.
+5. **Explain**: runner-up comparison, "why not via X", robustness, weight changes that flip the pick.
 
-## Example to try
-Keep Mumbai to Rotterdam. Delete the Red Sea advisory, note the pick, then add it back.
-Then raise the CO2 weight and watch the speed and route.
+## Questions you should be able to answer
+- *How good is the model?* Open the classifier panel in the app and quote those numbers, with the caveat that the sentences were written for the demo.
+- *Why P90 for the deadline but the mean for cost?* The deadline is about reliability; budgets use expected cost, with CVaR showing the bad tail.
+- *Weakness of min-max ranking?* Adding or removing an option can change the order of others.
 
-## Limits (say these in a viva or interview)
-- Ports, distances, probabilities, tolls and prices are hand-entered estimates, not live data.
-- The classifier learns from 24 example sentences. It is a demonstration, misreads unfamiliar wording and ignores negation; check its table.
-- One vessel type; no weather forecasts, currents or canal size limits.
-- The map draws straight segments, some of which cross land.
+## Limits
+- Hand-entered network and probabilities; no live feeds or weather.
+- Small synthetic text dataset. Cross-validation accuracy is about 40% (chance is 33%), far below the held-out score, so the held-out set is too similar to training to be trusted; the negation rule is crude; probabilities are not calibrated.
+- One vessel type. Disruptions are independent of each other and of arrival time.
+- Map geometry comes from the `searoute` package and is visual only; distances still come from the hand-entered table.
 
 ## Next steps
-Real AIS and weather data, a larger labelled advisory set with a measured accuracy, and calibrating delay probabilities from port records.
+Label real advisories (UKMTO, MARAD), add Open-Meteo marine weather, use sea-lane distances in the graph.

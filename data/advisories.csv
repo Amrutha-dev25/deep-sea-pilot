@@ -1,0 +1,61 @@
+split,label,text
+train,calm,normal operations resumed
+train,calm,traffic flowing smoothly
+train,calm,no incidents reported
+train,calm,weather is clear and calm
+train,calm,port running on schedule
+train,calm,restrictions lifted
+train,calm,situation stable and safe
+train,calm,queues are minimal
+train,calm,all berths working normally
+train,calm,convoys transiting without trouble
+train,calm,backlog has been cleared
+train,calm,conditions remain favourable
+train,calm,strike has ended and work resumed
+train,calm,escort operations going smoothly
+train,elevated,moderate congestion at anchorage
+train,elevated,longer waiting times expected
+train,elevated,rough seas forecast
+train,elevated,labour talks may slow port work
+train,elevated,draft restrictions due to low water
+train,elevated,vessels advised to stay alert
+train,elevated,heightened tension in the area
+train,elevated,some delays reported
+train,elevated,fog reducing visibility for pilots
+train,elevated,suspicious small craft sighted
+train,elevated,daily transit slots reduced
+train,elevated,swell may slow arrivals
+train,elevated,union threatens work to rule
+train,elevated,inspection queues growing
+train,severe,missile attack on merchant vessel
+train,severe,canal blocked by grounded ship
+train,severe,cyclone forces port closure
+train,severe,armed boarding and piracy incident
+train,severe,drone strikes on tankers
+train,severe,strike halts all operations
+train,severe,transit suspended until further notice
+train,severe,vessel seized by armed forces
+train,severe,explosion damages bulk carrier
+train,severe,mines reported in shipping lane
+train,severe,hurricane shuts all terminals
+train,severe,crew kidnapped by pirates
+train,severe,collision closes the channel
+train,severe,navigation banned after shelling
+test,calm,vessels are moving normally
+test,calm,anchorage is clear and waiting times are short
+test,calm,operations back to schedule
+test,calm,calm seas expected all week
+test,calm,channel reopened and stable
+test,calm,no disruption to traffic
+test,elevated,expect some waiting at the terminal
+test,elevated,strong winds may delay berthing
+test,elevated,tension rising near the strait
+test,elevated,water levels forcing lighter loads
+test,elevated,possible industrial action next week
+test,elevated,congestion building up
+test,severe,tanker hit by drone
+test,severe,port shut due to typhoon
+test,severe,armed men board cargo ship
+test,severe,canal closed after accident
+test,severe,rocket fire targets merchant ships
+test,severe,all transits halted

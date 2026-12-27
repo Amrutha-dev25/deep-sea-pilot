@@ -6,7 +6,7 @@ NAMES = {"cost":"cost (USD)","days":"worst-case days","co2":"CO2 (t)","risk":"di
 
 def pareto(cands):
     """Keep options that no other option beats or ties on every objective."""
-    X = np.array([[c[k] for k in KEYS] for c in cands])
+    X = np.array([[c[k] for k in KEYS] for c in cands]).round(6)
     return [c for c, x in zip(cands, X)
             if not np.any(np.all(X <= x, 1) & np.any(X < x, 1))]
 
@@ -51,3 +51,12 @@ def explain(best, other):
         amount = f"{abs(d)*100:.0f} points" if k == "risk" else f"{abs(d):,.0f}" if k != "days" else f"{abs(d):.1f}"
         lines.append(f"{'Better' if d < 0 else 'Worse'} on {NAMES[k]} by {amount}")
     return lines
+
+def why_not(best, cands, weights, node):
+    """Best-ranked option through a waypoint the pick avoids, or None."""
+    via = [c for c in cands if node in c["path"][1:-1]]
+    if node in best["path"] or not via:
+        return None
+    alt = rank(via + [best], weights)[0]
+    alt = next(c for c in alt if c is not best)
+    return alt, explain(alt, best)

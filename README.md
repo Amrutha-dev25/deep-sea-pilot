@@ -26,9 +26,9 @@ constraints, the user needs an intelligent system that can:
 - Risk factors are qualitative and dynamic
 - Traditional ML models lack explainability for decision support
 
-
 ## Run
     pip install -r requirements.txt
     streamlit run app.py
     python -m pytest
 
+See GUIDE.md for how it works.

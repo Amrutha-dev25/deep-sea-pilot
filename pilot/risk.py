@@ -1,48 +1,76 @@
-"""Qualitative risk (text classifier) and quantitative risk (Monte Carlo)."""
+"""Advisory classification and joint delay simulation."""
+import csv, re
+from functools import lru_cache
+from pathlib import Path
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from .data import NODES
 
-TRAIN = {
- "calm": ["normal operations resumed","traffic flowing smoothly","no incidents reported",
-  "weather is clear and calm","port running on schedule","restrictions lifted","situation stable and safe","queues are minimal"],
- "elevated": ["moderate congestion at anchorage","longer waiting times expected","rough seas forecast",
-  "labour talks may slow port work","draft restrictions due to low water","vessels advised to stay alert",
-  "heightened tension in the area","some delays reported"],
- "severe": ["missile attack on merchant vessel","canal blocked by grounded ship","cyclone forces port closure",
-  "armed boarding and piracy incident","drone strikes on tankers","strike halts all operations",
-  "transit suspended until further notice","vessel seized by armed forces"],
-}
 MULTIPLIER = {"calm": .6, "elevated": 1.6, "severe": 3.0}
-ALIASES = {"red sea":"Bab el-Mandeb","bab":"Bab el-Mandeb","malacca":"Singapore","hormuz":"Dubai",
-           "good hope":"Cape Town", **{n.lower(): n for n in NODES}}
+ALIASES = {"red sea": "Bab el-Mandeb", "bab el-mandeb": "Bab el-Mandeb", "bab": "Bab el-Mandeb",
+           "malacca": "Singapore", "hormuz": "Dubai", "good hope": "Cape Town",
+           **{n.lower(): n for n in NODES}}
+NEGATED = re.compile(r"\b(no|not|without)\s+(\w+\s+){0,2}?"
+                     r"(attacks?|incidents?|piracy|strikes?|closures?|delays?|disruptions?)\b")
+REVIEW_BELOW = .55
 
-_model = make_pipeline(TfidfVectorizer(ngram_range=(1,2)), LogisticRegression(C=10))
-_model.fit([t for v in TRAIN.values() for t in v], [k for k, v in TRAIN.items() for _ in v])
+def load(split):
+    with open(Path(__file__).parents[1] / "data" / "advisories.csv") as f:
+        rows = [r for r in csv.DictReader(f) if r["split"] == split]
+    return [r["text"] for r in rows], [r["label"] for r in rows]
+
+def pipeline():
+    return make_pipeline(TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True),
+                         LogisticRegression(C=5, max_iter=1000))
+
+@lru_cache(maxsize=1)
+def model():
+    return pipeline().fit(*load("train"))
+
+def evaluate():
+    X, y = load("train")
+    cv = cross_val_predict(pipeline(), X, y, cv=StratifiedKFold(5, shuffle=True, random_state=0))
+    tx, ty = load("test")
+    pred = model().predict(tx)
+    severe = [p == "severe" for p, t in zip(pred, ty) if t == "severe"]
+    return {"cv_accuracy": float(np.mean(cv == np.array(y))),
+            "test_accuracy": float(np.mean(pred == np.array(ty))),
+            "test_severe_recall": float(np.mean(severe)), "test_size": len(ty)}
+
+def find_places(line):
+    low = line.lower()
+    return sorted({n for a, n in ALIASES.items() if re.search(rf"\b{re.escape(a)}\b", low)})
+
+def classify(line):
+    """Returns (label, confidence, note)."""
+    p = model().predict_proba([line])[0]
+    label, conf = str(model().classes_[p.argmax()]), float(p.max())
+    if NEGATED.search(line.lower()):
+        return "calm", conf, "negation rule, please check"
+    return label, conf, "low confidence, please check" if conf < REVIEW_BELOW else ""
 
 def read_advisories(text):
-    """One advisory per line. Returns (node probabilities, what was understood)."""
-    probs = {n: v[2] for n, v in NODES.items()}
-    findings = []
+    """Each place takes its most severe advisory once, so repeats never compound."""
+    worst, findings = {}, []
     for line in filter(str.strip, text.splitlines()):
-        places = sorted({n for a, n in ALIASES.items() if a in line.lower()})
-        p = _model.predict_proba([line])[0]
-        label = str(_model.classes_[p.argmax()])
+        places = find_places(line)
+        label, conf, note = classify(line)
         findings.append({"advisory": line.strip(), "places": ", ".join(places) or "none found",
-                         "severity": label, "confidence": round(float(p.max()), 2)})
+                         "severity": label, "confidence": round(conf, 2), "note": note})
         for n in places:
-            probs[n] = min(.95, probs[n] * MULTIPLIER[label])
+            worst[n] = max(worst.get(n, 0), MULTIPLIER[label])
+    probs = {n: min(.95, v[2] * worst.get(n, 1)) for n, v in NODES.items()}
     return probs, findings
 
 def simulate(path, sailing_days, probs, runs=4000, seed=7):
-    """Returns (90th percentile voyage days, probability of any disruption)."""
-    rng = np.random.default_rng(seed)
-    total = sailing_days * rng.lognormal(0, .05, runs)
-    hit_any = np.zeros(runs, bool)
-    for node in path[1:]:
-        hit = rng.random(runs) < probs[node]
-        total += hit * rng.exponential(NODES[node][3], runs)
-        hit_any |= hit
-    return float(np.percentile(total, 90)), float(hit_any.mean())
+    """Per-run (sailing days, waiting days). Each node has its own random stream,
+    so every option faces the same simulated events."""
+    sail = sailing_days * np.random.default_rng(seed).lognormal(0, .05, runs)
+    wait = np.zeros(runs)
+    for node in path:
+        rng = np.random.default_rng([seed, list(NODES).index(node)])
+        wait += (rng.random(runs) < probs[node]) * rng.exponential(NODES[node][3], runs)
+    return sail, wait
